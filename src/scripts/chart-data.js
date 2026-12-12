@@ -73,7 +73,8 @@
           if (sourceId === 'binance-futures-proxy') {
             cachedSourceId = 'binance-futures-proxy';
           }
-          return { candles: cached.data, source: CHART_SOURCES[cachedSourceId] || CHART_SOURCES[sourceId], cached: true, fetchedAt: cached.timestamp };
+          return { candles: cached.data, source: CHART_SOURCES[cachedSourceId] || CHART_SOURCES[sourceId],
+            cached: true, fetchedAt: cached.timestamp, requestedAt: cached.meta && cached.meta.requestedAt };
         }
         return null;
       }
@@ -90,13 +91,15 @@
         var existing = cachedSource(sourceId);
         if (existing) return existing;
         var cacheKey = getChartCacheKey(sourceId, cleanSymbol, timeframe, limit);
+        var requestedAt = Date.now();
         var candles = await fetchCandlesFromSource(sourceId, cleanSymbol, baseAsset, timeframe, limit, signal);
         throwIfRequestAborted(signal);
         if (!candles || candles.length === 0) {
           throw new Error('No data');
         }
-        setCachedData(cacheKey, candles, { source: sourceId });
-        return { candles: candles, source: CHART_SOURCES[sourceId], cached: false, fetchedAt: dataCache.get(cacheKey).timestamp };
+        setCachedData(cacheKey, candles, { source: sourceId, requestedAt: requestedAt });
+        return { candles: candles, source: CHART_SOURCES[sourceId], cached: false,
+          fetchedAt: dataCache.get(cacheKey).timestamp, requestedAt: requestedAt };
       }
 
       if (!regionRestricted) {
@@ -189,18 +192,19 @@
     // Support & Resistance Detection
     // =============================================================================
 
-    /**
-     * Return levels from the previous closed candle (high/low).
-     * @param {Array} candles - Array of OHLCV candles
-     * @returns {Array} Array of { price, type, strength } objects
-     */
-    function detectSRLevels(candles) {
-      if (!candles || candles.length === 0) return [];
+    const SR_INTERVAL_SECONDS = { '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
 
-      var index = candles.length >= 2 ? candles.length - 2 : candles.length - 1;
-      if (index < 0) return [];
+    function previousSRCandleTime(interval, asOfMs) {
+      var seconds = SR_INTERVAL_SECONDS[interval];
+      if (!Number.isFinite(seconds) || !Number.isFinite(asOfMs)) return null;
+      return (Math.floor(asOfMs / (seconds * 1000)) - 1) * seconds;
+    }
 
-      var candle = candles[index];
+    function detectSRLevels(candles, previousTime) {
+      // Providers may include or omit the open candle, and may skip empty buckets.
+      if (!Array.isArray(candles)) return [];
+      var candle = candles.find(function(bar) { return bar.time === previousTime; });
+      if (!candle) return [];
       return [
         { price: candle.high, type: 'resistance', strength: 1, touches: 1 },
         { price: candle.low, type: 'support', strength: 1, touches: 1 },
@@ -210,26 +214,32 @@
     /**
      * Fetch S/R levels for a specific timeframe
      */
-    async function fetchSRLevels(symbol, interval, signal, source) {
+    async function fetchSRLevels(symbol, interval, signal, source, sameIntervalChart) {
       throwIfRequestAborted(signal);
-      if (!source || !source.id) return [];
-      return shareMarketRequest('sr:' + getCleanSymbol(symbol) + ':' + interval + ':' + source.id, signal, function(sharedSignal) {
-        return fetchSRLevelsUnshared(symbol, interval, sharedSignal, source);
+      var previousTime = previousSRCandleTime(interval, Date.now());
+      if (!source || !source.id || previousTime === null) return [];
+      // A chart requested before rollover may contain a still-partial copy of the newly closed bar.
+      if (sameIntervalChart && previousSRCandleTime(interval, sameIntervalChart.requestedAt) === previousTime) {
+        return detectSRLevels(sameIntervalChart.candles, previousTime);
+      }
+      var key = 'sr:' + getCleanSymbol(symbol) + ':' + interval + ':' + source.id;
+      return shareMarketRequest(key + ':' + previousTime, signal, function(sharedSignal) {
+        return fetchSRLevelsUnshared(symbol, interval, sharedSignal, source, key, previousTime);
       });
     }
 
-    async function fetchSRLevelsUnshared(symbol, interval, signal, source) {
-      var cacheKey = symbol.replace('/', '') + '-sr-' + interval + '-' + source.id;
-      var cached = getCachedData(cacheKey);
-      if (cached) return cached;
+    async function fetchSRLevelsUnshared(symbol, interval, signal, source, cacheKey, previousTime) {
+      var cached = getCachedEntry(cacheKey);
+      if (cached && cached.meta && cached.meta.previousTime === previousTime) return cached.data;
 
       try {
         var cleanSymbol = getCleanSymbol(symbol);
         var baseAsset = getBaseAsset(symbol);
         var candles = await fetchCandlesFromSource(source.id, cleanSymbol, baseAsset, interval, 3, signal);
         throwIfRequestAborted(signal);
-        var levels = detectSRLevels(candles);
-        setCachedData(cacheKey, levels);
+        if (previousTime !== previousSRCandleTime(interval, Date.now())) return [];
+        var levels = detectSRLevels(candles, previousTime);
+        setCachedData(cacheKey, levels, { previousTime: previousTime });
         return levels;
       } catch (err) {
         throwIfRequestAborted(signal, err);

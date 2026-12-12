@@ -2,7 +2,7 @@ const { test, expect } = require('./coverage.fixture');
 
 test.skip(!!process.env.E2E_BASE_URL, 'Deterministic local chart lifecycle');
 
-async function setupChart(page) {
+async function setupChart(page, candleRows) {
   const state = { intervals: [], symbols: [], extras: 0, delay: 0 };
   await page.route('https://fapi.binance.com/fapi/v1/**', async route => {
     const url = new URL(route.request().url());
@@ -12,7 +12,7 @@ async function setupChart(page) {
       state.symbols.push(url.searchParams.get('symbol'));
       if (state.delay) await new Promise(resolve => setTimeout(resolve, state.delay));
       const price = { '1m': 100, '5m': 500, '15m': 1500, '1h': 3600, '4h': 14400, '1d': 86400 }[interval];
-      return route.fulfill({ json: [[1710000000000, price, price + 1, price - 1, price, 10]] });
+      return route.fulfill({ json: candleRows || [[1710000000000, price, price + 1, price - 1, price, 10]] });
     }
     state.extras += 1;
     return route.fulfill({ json: url.pathname.endsWith('/premiumIndex')
@@ -35,7 +35,7 @@ async function setupChart(page) {
         timeScale: () => ({ fitContent() {} }),
       };
       chartCandleSeries = { setData(data) { window.__renders.push(data[0].close); },
-        createPriceLine: () => ({}), removePriceLine() {} };
+        createPriceLine: options => options, removePriceLine() {} };
       return chartInstance;
     };
     picks = [{ symbol: 'ALPHA/USDT', price: 100, exchange: 'binanceusdm',
@@ -45,6 +45,25 @@ async function setupChart(page) {
   });
   return state;
 }
+
+test('chart: daily overlay uses yesterday even without a current candle, with no second request', async ({ page }) => {
+  const day = 86400000;
+  const today = Date.UTC(2025, 0, 3);
+  await page.clock.setFixedTime(today + 1000);
+  const state = await setupChart(page, [
+    [today - 2 * day, 160, 240, 150, 200, 8],
+    [today - day, 130, 180, 120, 140, 10],
+  ]);
+  await page.evaluate(() => {
+    chartSettings.timeframe = '1d';
+    chartSettings.showSR1d = true;
+    window.LightweightCharts = { LineStyle: { Dashed: 2 } };
+  });
+  await page.locator('.pick-card').dispatchEvent('mouseenter');
+  await expect(page.locator('#legend1d')).toBeVisible();
+  expect(await page.evaluate(() => chartSRLines.map(line => line.price))).toEqual([180, 120]);
+  expect(state.intervals).toEqual(['1d']);
+});
 
 async function openExpanded(page) {
   await page.evaluate(() => showChartPreview('ALPHA/USDT', document.querySelector('.pick-card')));

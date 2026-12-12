@@ -14,6 +14,18 @@
       return fetchScreener(Date.now() + BINANCE_SCAN_TIMEOUT_MS, scanFilters, onCoverage);
     }
 
+    // A partial scan can be displayed, but cannot prove a setup was absent.
+    let completeScanBaseline = null;
+    function compareScanSymbols(symbols, filters, coverage) {
+      const source = coverage && coverage.source;
+      if (completeScanBaseline && (completeScanBaseline.source !== source ||
+          !filtersEqual(completeScanBaseline.filters, filters))) completeScanBaseline = null;
+      if (coverage && coverage.limited) return [];
+      const previous = completeScanBaseline;
+      completeScanBaseline = { source, filters, symbols: new Set(symbols) };
+      return previous ? symbols.filter(symbol => !previous.symbols.has(symbol)) : [];
+    }
+
     async function handleScan() {
       if (isLoading) return;
       if (!document.getElementById('includeSymbols').reportValidity()) return;
@@ -46,18 +58,12 @@
       try {
         var coverage = null;
         var nextPicks = await fetchScreenerWithRetry(scanFilters, function(value) { coverage = value; });
-        var previousSnapshot = lastSuccessfulScanSnapshot;
-        var previousSymbols = new Set(previousSnapshot ? previousSnapshot.symbols : []);
-        var comparable = previousSnapshot && filtersEqual(scanFilters, previousSnapshot.filters) &&
-          (previousSnapshot.coverage && previousSnapshot.coverage.source) === (coverage && coverage.source);
+        const symbols = nextPicks.map(pick => pick.symbol);
         lastSuccessfulScanSnapshot = {
           filters: scanFilters,
           createdAt: new Date().toISOString(),
           coverage: coverage,
-          symbols: nextPicks.map(function(pick) { return pick.symbol; }),
-          newSymbols: comparable ? nextPicks.filter(function(pick) {
-            return !previousSymbols.has(pick.symbol);
-          }).map(function(pick) { return pick.symbol; }) : [],
+          newSymbols: compareScanSymbols(symbols, scanFilters, coverage),
         };
         picks = nextPicks;
         renderPicks();

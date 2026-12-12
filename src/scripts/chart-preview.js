@@ -582,15 +582,21 @@
         ? chartSettings.timeframe
         : '15m';
 
+      var srConfigs = [
+        { enabled: chartSettings.showSR15m, interval: '15m', color: srColors.sr15m, legendItem: legend15m },
+        { enabled: chartSettings.showSR1h, interval: '1h', color: srColors.sr1h, legendItem: legend1h },
+        { enabled: chartSettings.showSR4h, interval: '4h', color: srColors.sr4h, legendItem: legend4h },
+        { enabled: chartSettings.showSR1d, interval: '1d', color: srColors.sr1d, legendItem: legend1d },
+      ].filter(function(config) { return config.enabled; });
+      var asOfMs = Date.now();
       // Build settings key for cache comparison
       var settingsKey = JSON.stringify({
         symbol: symbol,
         timeframe: resolvedTimeframe,
         size: chartSettings.size,
-        sr15m: chartSettings.showSR15m,
-        sr1h: chartSettings.showSR1h,
-        sr4h: chartSettings.showSR4h,
-        sr1d: chartSettings.showSR1d,
+        sr: srConfigs.map(function(config) {
+          return [config.interval, previousSRCandleTime(config.interval, asOfMs)];
+        }),
         maximized: isChartMaximized,
       });
 
@@ -675,16 +681,11 @@
           item.style.display = 'none';
         });
 
-        await Promise.all([
-          { enabled: chartSettings.showSR15m, interval: '15m', color: srColors.sr15m, label: '15m', legendItem: legend15m },
-          { enabled: chartSettings.showSR1h, interval: '1h', color: srColors.sr1h, label: '1h', legendItem: legend1h },
-          { enabled: chartSettings.showSR4h, interval: '4h', color: srColors.sr4h, label: '4h', legendItem: legend4h },
-          { enabled: chartSettings.showSR1d, interval: '1d', color: srColors.sr1d, label: '1d', legendItem: legend1d },
-        ].map(function(config) {
-          if (!config.enabled) return;
-          return fetchSRLevels(symbol, config.interval, signal, source).then(function(levels) {
+        await Promise.all(srConfigs.map(function(config) {
+          var chart = config.interval === resolvedTimeframe ? chartResult : null;
+          return fetchSRLevels(symbol, config.interval, signal, source, chart).then(function(levels) {
             if (requestId !== chartPreviewRequestId) return;
-            addSRLinesToChart(levels, config.color, config.label, isChartMaximized);
+            addSRLinesToChart(levels, config.color, config.interval, isChartMaximized);
             config.legendItem.style.display = levels.length > 0 ? 'flex' : 'none';
             legend.style.display =
               legend15m.style.display === 'flex' ||

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com 'sha256-mtl5PZLusuX6rDtK2Dxt7O317F9f6vh7wj3iM8CL2YA=' 'sha256-7XpUjzyZJSy7n6YF58LLYKoFF2LCIHjbLUMmS/XtVC4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com 'sha256-mtl5PZLusuX6rDtK2Dxt7O317F9f6vh7wj3iM8CL2YA=' 'sha256-W3Y0xepxs4wBYspQn1bJ5YuH057ccN92eKLt7JG+IHk='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Spartan Orion Screener — Free Binance Futures Market Scanner</title>
@@ -5348,7 +5348,8 @@
           if (sourceId === 'binance-futures-proxy') {
             cachedSourceId = 'binance-futures-proxy';
           }
-          return { candles: cached.data, source: CHART_SOURCES[cachedSourceId] || CHART_SOURCES[sourceId], cached: true, fetchedAt: cached.timestamp };
+          return { candles: cached.data, source: CHART_SOURCES[cachedSourceId] || CHART_SOURCES[sourceId],
+            cached: true, fetchedAt: cached.timestamp, requestedAt: cached.meta && cached.meta.requestedAt };
         }
         return null;
       }
@@ -5365,13 +5366,15 @@
         var existing = cachedSource(sourceId);
         if (existing) return existing;
         var cacheKey = getChartCacheKey(sourceId, cleanSymbol, timeframe, limit);
+        var requestedAt = Date.now();
         var candles = await fetchCandlesFromSource(sourceId, cleanSymbol, baseAsset, timeframe, limit, signal);
         throwIfRequestAborted(signal);
         if (!candles || candles.length === 0) {
           throw new Error('No data');
         }
-        setCachedData(cacheKey, candles, { source: sourceId });
-        return { candles: candles, source: CHART_SOURCES[sourceId], cached: false, fetchedAt: dataCache.get(cacheKey).timestamp };
+        setCachedData(cacheKey, candles, { source: sourceId, requestedAt: requestedAt });
+        return { candles: candles, source: CHART_SOURCES[sourceId], cached: false,
+          fetchedAt: dataCache.get(cacheKey).timestamp, requestedAt: requestedAt };
       }
 
       if (!regionRestricted) {
@@ -5464,18 +5467,19 @@
     // Support & Resistance Detection
     // =============================================================================
 
-    /**
-     * Return levels from the previous closed candle (high/low).
-     * @param {Array} candles - Array of OHLCV candles
-     * @returns {Array} Array of { price, type, strength } objects
-     */
-    function detectSRLevels(candles) {
-      if (!candles || candles.length === 0) return [];
+    const SR_INTERVAL_SECONDS = { '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
 
-      var index = candles.length >= 2 ? candles.length - 2 : candles.length - 1;
-      if (index < 0) return [];
+    function previousSRCandleTime(interval, asOfMs) {
+      var seconds = SR_INTERVAL_SECONDS[interval];
+      if (!Number.isFinite(seconds) || !Number.isFinite(asOfMs)) return null;
+      return (Math.floor(asOfMs / (seconds * 1000)) - 1) * seconds;
+    }
 
-      var candle = candles[index];
+    function detectSRLevels(candles, previousTime) {
+      // Providers may include or omit the open candle, and may skip empty buckets.
+      if (!Array.isArray(candles)) return [];
+      var candle = candles.find(function(bar) { return bar.time === previousTime; });
+      if (!candle) return [];
       return [
         { price: candle.high, type: 'resistance', strength: 1, touches: 1 },
         { price: candle.low, type: 'support', strength: 1, touches: 1 },
@@ -5485,26 +5489,32 @@
     /**
      * Fetch S/R levels for a specific timeframe
      */
-    async function fetchSRLevels(symbol, interval, signal, source) {
+    async function fetchSRLevels(symbol, interval, signal, source, sameIntervalChart) {
       throwIfRequestAborted(signal);
-      if (!source || !source.id) return [];
-      return shareMarketRequest('sr:' + getCleanSymbol(symbol) + ':' + interval + ':' + source.id, signal, function(sharedSignal) {
-        return fetchSRLevelsUnshared(symbol, interval, sharedSignal, source);
+      var previousTime = previousSRCandleTime(interval, Date.now());
+      if (!source || !source.id || previousTime === null) return [];
+      // A chart requested before rollover may contain a still-partial copy of the newly closed bar.
+      if (sameIntervalChart && previousSRCandleTime(interval, sameIntervalChart.requestedAt) === previousTime) {
+        return detectSRLevels(sameIntervalChart.candles, previousTime);
+      }
+      var key = 'sr:' + getCleanSymbol(symbol) + ':' + interval + ':' + source.id;
+      return shareMarketRequest(key + ':' + previousTime, signal, function(sharedSignal) {
+        return fetchSRLevelsUnshared(symbol, interval, sharedSignal, source, key, previousTime);
       });
     }
 
-    async function fetchSRLevelsUnshared(symbol, interval, signal, source) {
-      var cacheKey = symbol.replace('/', '') + '-sr-' + interval + '-' + source.id;
-      var cached = getCachedData(cacheKey);
-      if (cached) return cached;
+    async function fetchSRLevelsUnshared(symbol, interval, signal, source, cacheKey, previousTime) {
+      var cached = getCachedEntry(cacheKey);
+      if (cached && cached.meta && cached.meta.previousTime === previousTime) return cached.data;
 
       try {
         var cleanSymbol = getCleanSymbol(symbol);
         var baseAsset = getBaseAsset(symbol);
         var candles = await fetchCandlesFromSource(source.id, cleanSymbol, baseAsset, interval, 3, signal);
         throwIfRequestAborted(signal);
-        var levels = detectSRLevels(candles);
-        setCachedData(cacheKey, levels);
+        if (previousTime !== previousSRCandleTime(interval, Date.now())) return [];
+        var levels = detectSRLevels(candles, previousTime);
+        setCachedData(cacheKey, levels, { previousTime: previousTime });
         return levels;
       } catch (err) {
         throwIfRequestAborted(signal, err);
@@ -5957,15 +5967,9 @@
     }
 
     function sortPicks(picks) {
-      return [...picks].sort((a, b) => {
-        const ticksDiff = b.ticks5m - a.ticks5m;
-        if (Math.abs(ticksDiff) > 10) return ticksDiff;
-
-        const volDiff = b.volatility15m - a.volatility15m;
-        if (Math.abs(volDiff) > 0.01) return volDiff;
-
-        return b.volume24h - a.volume24h;
-      });
+      return [...picks].sort((a, b) =>
+        b.ticks5m - a.ticks5m || b.volatility15m - a.volatility15m || b.volume24h - a.volume24h ||
+        (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0));
     }
 
     function getProxyName(proxyIndex) {
@@ -6268,8 +6272,11 @@
           .map(function(row) { return [row.symbol, row]; }));
         var btc = bySymbol.get('BTCUSDT');
         var btcChange = btc ? parseFiniteInRange(btc.priceChangePercent, -100, 1000000) : null;
+        // A summary that served a narrower filter may be partial or fail validation
+        // for this one. Keep it only if it covers the requested tickers.
+        binanceSummaryCache = null;
         var { candidates, missing } = filterBinanceScanCandidates(markets, bySymbol, scanFilters);
-        if (!summary && !missing) binanceSummaryCache = { daily: daily, clock: clock, loadedAt: Date.now() };
+        if (!missing) binanceSummaryCache = summary || { daily: daily, clock: clock, loadedAt: Date.now() };
         var candidateCount = candidates.length;
         candidates = selectBinanceScanMarkets(candidates, bySymbol, scanFilters.marketSort);
         var uncachedCount = candidates.filter(function(market) {
@@ -7079,11 +7086,11 @@
         if (newSymbols.has(pick.symbol)) {
           var newBadge = document.createElement('span');
           newBadge.className = 'new-setup-badge';
-          newBadge.title = 'Not in the previous successful scan with these filters';
+          newBadge.title = 'Not in the previous complete scan with these filters';
           newBadge.textContent = 'New';
           var newContext = document.createElement('span');
           newContext.className = 'new-setup-context';
-          newContext.textContent = ' since last scan';
+          newContext.textContent = ' since last complete scan';
           newBadge.appendChild(newContext);
           symbolRow.appendChild(newBadge);
         }
@@ -7338,6 +7345,18 @@
       return fetchScreener(Date.now() + BINANCE_SCAN_TIMEOUT_MS, scanFilters, onCoverage);
     }
 
+    // A partial scan can be displayed, but cannot prove a setup was absent.
+    let completeScanBaseline = null;
+    function compareScanSymbols(symbols, filters, coverage) {
+      const source = coverage && coverage.source;
+      if (completeScanBaseline && (completeScanBaseline.source !== source ||
+          !filtersEqual(completeScanBaseline.filters, filters))) completeScanBaseline = null;
+      if (coverage && coverage.limited) return [];
+      const previous = completeScanBaseline;
+      completeScanBaseline = { source, filters, symbols: new Set(symbols) };
+      return previous ? symbols.filter(symbol => !previous.symbols.has(symbol)) : [];
+    }
+
     async function handleScan() {
       if (isLoading) return;
       if (!document.getElementById('includeSymbols').reportValidity()) return;
@@ -7370,18 +7389,12 @@
       try {
         var coverage = null;
         var nextPicks = await fetchScreenerWithRetry(scanFilters, function(value) { coverage = value; });
-        var previousSnapshot = lastSuccessfulScanSnapshot;
-        var previousSymbols = new Set(previousSnapshot ? previousSnapshot.symbols : []);
-        var comparable = previousSnapshot && filtersEqual(scanFilters, previousSnapshot.filters) &&
-          (previousSnapshot.coverage && previousSnapshot.coverage.source) === (coverage && coverage.source);
+        const symbols = nextPicks.map(pick => pick.symbol);
         lastSuccessfulScanSnapshot = {
           filters: scanFilters,
           createdAt: new Date().toISOString(),
           coverage: coverage,
-          symbols: nextPicks.map(function(pick) { return pick.symbol; }),
-          newSymbols: comparable ? nextPicks.filter(function(pick) {
-            return !previousSymbols.has(pick.symbol);
-          }).map(function(pick) { return pick.symbol; }) : [],
+          newSymbols: compareScanSymbols(symbols, scanFilters, coverage),
         };
         picks = nextPicks;
         renderPicks();
@@ -8543,38 +8556,44 @@
     }
 
     async function downloadStandaloneHtml() {
-      var filename = 'spartan-orion-screener.html';
-      var baseUrl = window.location.href.split('#')[0].split('?')[0];
-      if (baseUrl.endsWith('/')) baseUrl += 'index.html';
-
-      function triggerDownload(html) {
-        var blob = new Blob([html], { type: 'text/html' });
-        var link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(link.href);
-      }
-
-      var localHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-
       if (window.location.protocol === 'file:') {
-        triggerDownload(localHtml);
-        showToast('Download started');
+        showToast('To share this app, copy the original HTML file from your device.', 'error');
         return;
       }
 
       try {
-        var response = await fetch(baseUrl, getSafeFetchOptions({ cache: 'no-store' }));
-        if (!response.ok) throw new Error('Download failed');
+        var source = new URL('./index.html', window.location.href);
+        if (source.protocol !== 'https:' && !(source.protocol === 'http:' && LOOPBACK_PROXY_HOSTS.has(source.hostname))) {
+          throw new Error('Unsupported source');
+        }
+        source.username = '';
+        source.password = '';
+        // Request the unpersonalized app shell. Its service-worker cache can also serve it offline.
+        var response = await fetch(source.href, getSafeFetchOptions({
+          mode: 'same-origin', redirect: 'error', headers: { Accept: 'text/html' },
+        }));
+        var directory = new URL('./', source).href;
+        if (!response.ok || response.redirected || (response.url !== source.href && response.url !== directory) ||
+            !/^text\/html(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) {
+          throw new Error('Original HTML unavailable');
+        }
         var html = await response.text();
-        triggerDownload(html);
+        if (!html.startsWith('<!DOCTYPE html>') || !html.includes('<meta name="application-name" content="Spartan Orion Screener">') ||
+            !/<button\b[^>]*\bid="scanBtn"/.test(html) || !/<\/html>\s*$/i.test(html)) {
+          throw new Error('Not the original app');
+        }
+
+        var blob = new Blob([html], { type: 'text/html' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'spartan-orion-screener.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
         showToast('Download started');
       } catch (e) {
-        triggerDownload(localHtml);
-        showToast('Download started');
+        showToast('Original HTML unavailable. Retry from the hosted app or copy the original file.', 'error');
       }
     }
 
@@ -9984,15 +10003,21 @@
         ? chartSettings.timeframe
         : '15m';
 
+      var srConfigs = [
+        { enabled: chartSettings.showSR15m, interval: '15m', color: srColors.sr15m, legendItem: legend15m },
+        { enabled: chartSettings.showSR1h, interval: '1h', color: srColors.sr1h, legendItem: legend1h },
+        { enabled: chartSettings.showSR4h, interval: '4h', color: srColors.sr4h, legendItem: legend4h },
+        { enabled: chartSettings.showSR1d, interval: '1d', color: srColors.sr1d, legendItem: legend1d },
+      ].filter(function(config) { return config.enabled; });
+      var asOfMs = Date.now();
       // Build settings key for cache comparison
       var settingsKey = JSON.stringify({
         symbol: symbol,
         timeframe: resolvedTimeframe,
         size: chartSettings.size,
-        sr15m: chartSettings.showSR15m,
-        sr1h: chartSettings.showSR1h,
-        sr4h: chartSettings.showSR4h,
-        sr1d: chartSettings.showSR1d,
+        sr: srConfigs.map(function(config) {
+          return [config.interval, previousSRCandleTime(config.interval, asOfMs)];
+        }),
         maximized: isChartMaximized,
       });
 
@@ -10077,16 +10102,11 @@
           item.style.display = 'none';
         });
 
-        await Promise.all([
-          { enabled: chartSettings.showSR15m, interval: '15m', color: srColors.sr15m, label: '15m', legendItem: legend15m },
-          { enabled: chartSettings.showSR1h, interval: '1h', color: srColors.sr1h, label: '1h', legendItem: legend1h },
-          { enabled: chartSettings.showSR4h, interval: '4h', color: srColors.sr4h, label: '4h', legendItem: legend4h },
-          { enabled: chartSettings.showSR1d, interval: '1d', color: srColors.sr1d, label: '1d', legendItem: legend1d },
-        ].map(function(config) {
-          if (!config.enabled) return;
-          return fetchSRLevels(symbol, config.interval, signal, source).then(function(levels) {
+        await Promise.all(srConfigs.map(function(config) {
+          var chart = config.interval === resolvedTimeframe ? chartResult : null;
+          return fetchSRLevels(symbol, config.interval, signal, source, chart).then(function(levels) {
             if (requestId !== chartPreviewRequestId) return;
-            addSRLinesToChart(levels, config.color, config.label, isChartMaximized);
+            addSRLinesToChart(levels, config.color, config.interval, isChartMaximized);
             config.legendItem.style.display = levels.length > 0 ? 'flex' : 'none';
             legend.style.display =
               legend15m.style.display === 'flex' ||

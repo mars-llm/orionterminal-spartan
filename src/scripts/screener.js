@@ -105,15 +105,9 @@
     }
 
     function sortPicks(picks) {
-      return [...picks].sort((a, b) => {
-        const ticksDiff = b.ticks5m - a.ticks5m;
-        if (Math.abs(ticksDiff) > 10) return ticksDiff;
-
-        const volDiff = b.volatility15m - a.volatility15m;
-        if (Math.abs(volDiff) > 0.01) return volDiff;
-
-        return b.volume24h - a.volume24h;
-      });
+      return [...picks].sort((a, b) =>
+        b.ticks5m - a.ticks5m || b.volatility15m - a.volatility15m || b.volume24h - a.volume24h ||
+        (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0));
     }
 
     function getProxyName(proxyIndex) {
@@ -416,8 +410,11 @@
           .map(function(row) { return [row.symbol, row]; }));
         var btc = bySymbol.get('BTCUSDT');
         var btcChange = btc ? parseFiniteInRange(btc.priceChangePercent, -100, 1000000) : null;
+        // A summary that served a narrower filter may be partial or fail validation
+        // for this one. Keep it only if it covers the requested tickers.
+        binanceSummaryCache = null;
         var { candidates, missing } = filterBinanceScanCandidates(markets, bySymbol, scanFilters);
-        if (!summary && !missing) binanceSummaryCache = { daily: daily, clock: clock, loadedAt: Date.now() };
+        if (!missing) binanceSummaryCache = summary || { daily: daily, clock: clock, loadedAt: Date.now() };
         var candidateCount = candidates.length;
         candidates = selectBinanceScanMarkets(candidates, bySymbol, scanFilters.marketSort);
         var uncachedCount = candidates.filter(function(market) {

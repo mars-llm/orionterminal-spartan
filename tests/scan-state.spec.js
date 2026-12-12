@@ -142,7 +142,7 @@ test('scan: new badges compare consecutive successful scans and survive rerender
   await scan.click();
   await expect(card('CHARLIE')).toBeVisible();
   await expect(badges).toHaveCount(1);
-  await expect(card('CHARLIE').locator('.new-setup-badge')).toHaveText('New since last scan');
+  await expect(card('CHARLIE').locator('.new-setup-badge')).toHaveText('New since last complete scan');
   await expect(card('ALPHA').locator('.new-setup-badge')).toHaveCount(0);
   await page.evaluate(() => renderPicks());
   await expect(badges).toHaveCount(1);
@@ -224,4 +224,47 @@ test('scan: failed scans preserve the baseline and successful empty scans replac
   await scan.click();
   await expect(page.locator('#resultsList .pick-card')).toHaveCount(1);
   await expect(badges).toHaveCount(1);
+});
+
+test('scan: partial results never erase the complete comparison or claim new setups', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate((tickers) => {
+    chartSettings.enabled = false;
+    const [a, b] = parseScreenerData({ tickers });
+    const c = { ...a, symbol: 'CHARLIE/USDT' };
+    const scans = [
+      [[a], true], [[a, b], false],
+      [[c], true], [[], true], [[a, b, c], false],
+      [[a], true], [[b, c], false],
+    ];
+    fetchScreenerWithRetry = async (_, report) => {
+      const [rows, limited] = scans.shift();
+      report({ source: 'binance', limited, receivedCount: rows.length, expectedCount: 3 });
+      return rows;
+    };
+  }, tickers);
+  const cards = page.locator('#resultsList .pick-card');
+  const badges = cards.locator('.new-setup-badge');
+  async function scan(count, newCount) {
+    await page.locator('#scanBtn').click();
+    await expect(page.locator('#scanBtn')).toBeEnabled();
+    await expect(cards).toHaveCount(count);
+    await expect(badges).toHaveCount(newCount);
+  }
+  await scan(1, 0); // First-ever partial isn't a baseline.
+  await scan(2, 0);
+  await scan(1, 0); // Even a genuinely new symbol cannot be confirmed yet.
+  await scan(0, 0);
+  await scan(3, 1);
+  await expect(cards.filter({ has: page.locator('.new-setup-badge') }).locator('.symbol'))
+    .toHaveText('CHARLIE/USDT');
+
+  // An intervening successful scan with different filters breaks the comparison,
+  // even when that intervening result was partial.
+  await page.locator('#filtersBtn').click();
+  await page.locator('#minTicks').fill('501');
+  await page.locator('#minTicks').blur();
+  await scan(1, 0);
+  await page.locator('#resetBtn').click();
+  await scan(2, 0);
 });

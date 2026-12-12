@@ -536,37 +536,43 @@
     }
 
     async function downloadStandaloneHtml() {
-      var filename = 'spartan-orion-screener.html';
-      var baseUrl = window.location.href.split('#')[0].split('?')[0];
-      if (baseUrl.endsWith('/')) baseUrl += 'index.html';
-
-      function triggerDownload(html) {
-        var blob = new Blob([html], { type: 'text/html' });
-        var link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(link.href);
-      }
-
-      var localHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-
       if (window.location.protocol === 'file:') {
-        triggerDownload(localHtml);
-        showToast('Download started');
+        showToast('To share this app, copy the original HTML file from your device.', 'error');
         return;
       }
 
       try {
-        var response = await fetch(baseUrl, getSafeFetchOptions({ cache: 'no-store' }));
-        if (!response.ok) throw new Error('Download failed');
+        var source = new URL('./index.html', window.location.href);
+        if (source.protocol !== 'https:' && !(source.protocol === 'http:' && LOOPBACK_PROXY_HOSTS.has(source.hostname))) {
+          throw new Error('Unsupported source');
+        }
+        source.username = '';
+        source.password = '';
+        // Request the unpersonalized app shell. Its service-worker cache can also serve it offline.
+        var response = await fetch(source.href, getSafeFetchOptions({
+          mode: 'same-origin', redirect: 'error', headers: { Accept: 'text/html' },
+        }));
+        var directory = new URL('./', source).href;
+        if (!response.ok || response.redirected || (response.url !== source.href && response.url !== directory) ||
+            !/^text\/html(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) {
+          throw new Error('Original HTML unavailable');
+        }
         var html = await response.text();
-        triggerDownload(html);
+        if (!html.startsWith('<!DOCTYPE html>') || !html.includes('<meta name="application-name" content="Spartan Orion Screener">') ||
+            !/<button\b[^>]*\bid="scanBtn"/.test(html) || !/<\/html>\s*$/i.test(html)) {
+          throw new Error('Not the original app');
+        }
+
+        var blob = new Blob([html], { type: 'text/html' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'spartan-orion-screener.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
         showToast('Download started');
       } catch (e) {
-        triggerDownload(localHtml);
-        showToast('Download started');
+        showToast('Original HTML unavailable. Retry from the hosted app or copy the original file.', 'error');
       }
     }

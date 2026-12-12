@@ -204,11 +204,11 @@
         if (newSymbols.has(pick.symbol)) {
           var newBadge = document.createElement('span');
           newBadge.className = 'new-setup-badge';
-          newBadge.title = 'Not in the previous successful scan with these filters';
+          newBadge.title = 'Not in the previous complete scan with these filters';
           newBadge.textContent = 'New';
           var newContext = document.createElement('span');
           newContext.className = 'new-setup-context';
-          newContext.textContent = ' since last scan';
+          newContext.textContent = ' since last complete scan';
           newBadge.appendChild(newContext);
           symbolRow.appendChild(newBadge);
         }

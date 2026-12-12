@@ -9,7 +9,7 @@ Single-file market scanner for Binance USDT-M perpetual futures. It scans Binanc
 ## What You Get
 
 - One-click scans with ranked `Top 1-3` candidates and metric tooltips
-- `New` badges highlight setups absent from the previous successful scan with the same filters; comparisons stay in memory and reset when the page reloads
+- `New` badges compare complete scans with the same filters. Partial results stay visible but do not reset the comparison or show badges. Reloading clears the comparison.
 - Instant chart previews plus a larger modal with S/R overlays, MA, volume, funding, and open interest
 - Built-in presets for high-volume markets, lower-volume markets, scalping activity, and the default flow
 - Settings for chart appearance, display behavior, and CORS/proxy management
@@ -28,6 +28,8 @@ If the browser restricts requests when opening `index.html` from `file://`, serv
 ```bash
 python3 -m http.server 8000
 ```
+
+The download button saves the original app, not your current scan or presets. If you already opened a local HTML file, copy that file to share the app.
 
 Install as an app from Chrome/Edge via the install icon, or from iOS Safari via **Share -> Add to Home Screen**.
 
@@ -49,7 +51,7 @@ Optional web fonts load without blocking the first visible page. If they are slo
 - Rolling 24h volume is Binance quote volume in USDT. The 5m activity filter uses the number of trades in the latest closed 5m candle. The 15m range is `(highest high / lowest low - 1) * 100` across the latest three closed 5m candles. These are explicit candle-based metrics, not replicas of Orion's calculations.
 - Volume bounds, symbol inclusion/exclusion, and the available 24h trade count narrow the market list before candle requests. Binance's bulk ticker endpoint does not support a server-side volume predicate: the app fetches it once and filters locally. A 24h trade count below the requested 5m minimum rules a market out; the app never treats an average 24h rate as current 5m activity.
 - Each scan checks at most 20 markets. The default Mixed shortlist takes up to eight markets by 24h quote volume, six additional markets by 24h trade count, then six additional markets by the absolute percentage distance of last price from 24h VWAP. Symbols are deduplicated; missing or invalid activity/VWAP data does not qualify for its lane, and remaining slots fill by volume. Gains and declines both qualify. All selection signals come from the existing bulk ticker response, with no additional Binance requests. The movement signal is a current price displacement against a 24h reference, not a measured 5m trend or an acceleration signal.
-- Volume-only and activity-only shortlists remain available. The optional symbol list accepts up to 20 base assets or USDT pairs; exclusions take priority. 5m activity and 15m range thresholds apply after selection, so a focused scan can have fewer results even when other markets outside its shortlist would qualify. Final result ranking is unchanged and applies only to the checked markets. The coverage notice and setup cards identify this scope.
+- Volume-only and activity-only shortlists remain available. The optional symbol list accepts up to 20 base assets or USDT pairs; exclusions take priority. The scanner applies the 5m activity and 15m range thresholds after selection, then fills the result limit by 5m trades, 15m range, and 24h volume, in that order. Exact ties use the symbol. The Top badges rank only the results shown.
 - Presets use the same filter pipeline: Default uses Mixed and excludes the six configured majors; High Volume Majors retains volume selection with a 50M USDT minimum; Lower Volume retains volume selection in the 100K-10M USDT band, not market capitalization; Scalping retains activity selection and requires 500 trades in the latest closed 5m candle. Saved profiles and older share links without an explicit selection mode retain their original volume selection. A preset is a filter configuration, not a promise of results or trading quality.
 - A cold scan makes at most 23 requests (three bulk/metadata requests and 20 candle requests), with two concurrent candle requests and a 90-second overall deadline. Bulk tickers and server time are cached for one minute; candles are reused within their closed 5m window, and exchange metadata for ten minutes. Immediate repeats with the same market selection need no new requests. Scan completion does not automatically prefetch funding or open interest.
 - Scans have a local ceiling of 30 requests per rolling minute. The shared ceiling for all Binance requests is 60, including charts and encoded proxy targets. Optional funding, open-interest and S/R requests stop when only 20 slots remain, preserving capacity for candles. A blocked scan reports the wait until enough slots are available for its whole uncached batch. The budget and provider cooldown survive reloads and are shared across same-origin tabs, using Web Locks where available. If browser storage or locking is unavailable, protection falls back to the current tab. This is a client-side limit, not a guarantee against provider blocks or traffic from other apps/devices sharing an IP.
