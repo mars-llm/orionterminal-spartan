@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com 'sha256-mtl5PZLusuX6rDtK2Dxt7O317F9f6vh7wj3iM8CL2YA=' 'sha256-OBtkqH5Ha+PPmp0jOP6gLz4umN67J05EFXXVdqosa5U='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com 'sha256-mtl5PZLusuX6rDtK2Dxt7O317F9f6vh7wj3iM8CL2YA=' 'sha256-7XpUjzyZJSy7n6YF58LLYKoFF2LCIHjbLUMmS/XtVC4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Spartan Orion Screener — Free Binance Futures Market Scanner</title>
@@ -2984,7 +2984,7 @@
       .chart-preview-close {
         display: inline-flex !important;
       }
-      
+
       .chart-preview-maximize-label {
         display: none;
       }
@@ -4911,57 +4911,46 @@
         '&interval=' + timeframe + '&limit=' + limit;
     }
 
-    function normalizeBinanceCandles(data) {
-      if (!Array.isArray(data)) return [];
-      return sanitizeCandles(data.map(function(k) {
-        return {
-          time: Math.floor(k[0] / 1000),
-          open: parseFloat(k[1]),
-          high: parseFloat(k[2]),
-          low: parseFloat(k[3]),
-          close: parseFloat(k[4]),
-          volume: parseFloat(k[5]),
-        };
-      }));
+    const CANDLE_COLUMNS = {
+      binance:  { open: 1, high: 2, low: 3, close: 4, volume: 5, milliseconds: true },
+      coinbase: { open: 3, high: 2, low: 1, close: 4, volume: 5 },
+      kraken:   { open: 1, high: 2, low: 3, close: 4, volume: 6 },
+    };
+
+    function normalizeCandleRows(rows, columns, limit) {
+      if (!Array.isArray(rows)) return [];
+      function numberAt(row, index) {
+        const value = row[index];
+        return typeof value === 'string' || typeof value === 'number' ? parseFloat(value) : NaN;
+      }
+      const candles = [];
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length <= columns.volume) continue;
+        const stamp = row[0];
+        if (typeof stamp !== 'number' && typeof stamp !== 'string') continue;
+        candles.push({
+          time: columns.milliseconds ? Math.floor(Number(stamp) / 1000) : Number(stamp),
+          open: numberAt(row, columns.open), high: numberAt(row, columns.high),
+          low: numberAt(row, columns.low), close: numberAt(row, columns.close),
+          volume: numberAt(row, columns.volume),
+        });
+      }
+      const sorted = sanitizeCandles(candles);
+      return limit > 0 && sorted.length > limit ? sorted.slice(-limit) : sorted;
     }
 
-    function normalizeCoinbaseCandles(data, limit) {
-      if (!Array.isArray(data)) return [];
-      var candles = sanitizeCandles(data.map(function(c) {
-        return {
-          time: Number(c[0]),
-          open: parseFloat(c[3]),
-          high: parseFloat(c[2]),
-          low: parseFloat(c[1]),
-          close: parseFloat(c[4]),
-          volume: parseFloat(c[5]),
-        };
-      }));
-      if (limit && candles.length > limit) {
-        candles = candles.slice(candles.length - limit);
-      }
-      return candles;
+    function normalizeBinanceCandles(rows) {
+      return normalizeCandleRows(rows, CANDLE_COLUMNS.binance);
+    }
+
+    function normalizeCoinbaseCandles(rows, limit) {
+      return normalizeCandleRows(rows, CANDLE_COLUMNS.coinbase, limit);
     }
 
     function normalizeKrakenCandles(result, limit) {
       if (!result || typeof result !== 'object') return [];
-      var key = Object.keys(result).find(function(k) { return k !== 'last'; });
-      var rows = key ? result[key] : [];
-      if (!Array.isArray(rows)) return [];
-      var candles = sanitizeCandles(rows.map(function(c) {
-        return {
-          time: Number(c[0]),
-          open: parseFloat(c[1]),
-          high: parseFloat(c[2]),
-          low: parseFloat(c[3]),
-          close: parseFloat(c[4]),
-          volume: parseFloat(c[6]),
-        };
-      }));
-      if (limit && candles.length > limit) {
-        candles = candles.slice(candles.length - limit);
-      }
-      return candles;
+      const pair = Object.keys(result).find(key => key !== 'last');
+      return normalizeCandleRows(result[pair], CANDLE_COLUMNS.kraken, limit);
     }
 
     function sanitizeCandles(candles) {
@@ -6214,6 +6203,38 @@
       return selected;
     }
 
+    function activeBinanceMarkets(symbols) {
+      var seen = new Set();
+      var markets = symbols.filter(function(market) {
+        if (!market || market.status !== 'TRADING' || market.contractType !== 'PERPETUAL' ||
+            market.quoteAsset !== 'USDT' || market.marginAsset !== 'USDT' ||
+            !normalizeMarketSymbol(market.baseAsset, market.symbol) || seen.has(market.symbol)) return false;
+        seen.add(market.symbol);
+        return true;
+      });
+      if (!markets.length) throw createBinanceScanError('Binance returned no active USDT perpetual markets. Retry the scan.');
+      return markets;
+    }
+
+    function filterBinanceScanCandidates(markets, bySymbol, scanFilters) {
+      var missing = 0, validTickers = 0;
+      var candidates = markets.filter(function(market) {
+        if (scanFilters.excludeSymbols.includes(market.baseAsset)) return false;
+        if (scanFilters.includeSymbols && !scanFilters.includeSymbols.includes(market.baseAsset)) return false;
+        var ticker = bySymbol.get(market.symbol);
+        if (!ticker || parseFiniteInRange(ticker.lastPrice, Number.MIN_VALUE, Number.MAX_SAFE_INTEGER) === null ||
+            parseFiniteInRange(ticker.quoteVolume, 0, Number.MAX_SAFE_INTEGER) === null ||
+            parseFiniteInRange(ticker.priceChangePercent, -100, 1000000) === null) { missing += 1; return false; }
+        validTickers += 1;
+        var volume = Number(ticker.quoteVolume);
+        var trades = parseFiniteInRange(ticker.count, 0, Number.MAX_SAFE_INTEGER);
+        return volume >= scanFilters.minVolume && (!scanFilters.maxVolume || volume <= scanFilters.maxVolume) &&
+          (trades === null || trades >= scanFilters.minTicks5m);
+      });
+      if (missing && !validTickers) throw createBinanceScanError('Binance returned incomplete market data. Retry the scan.');
+      return { candidates, missing };
+    }
+
     async function fetchScreener(deadlineMs, filters, onCoverage) {
       var scanFilters = sanitizeFilterState(filters || currentFilters);
       var deadline = Number.isFinite(deadlineMs) ? deadlineMs : Date.now() + BINANCE_SCAN_TIMEOUT_MS;
@@ -6237,15 +6258,7 @@
             !info || !Array.isArray(info.symbols) || !info.symbols.length) {
           throw createBinanceScanError('Binance returned incomplete market data. Retry the scan.');
         }
-        var seen = new Set();
-        var markets = info.symbols.filter(function(market) {
-          if (!market || market.status !== 'TRADING' || market.contractType !== 'PERPETUAL' ||
-              market.quoteAsset !== 'USDT' || market.marginAsset !== 'USDT' ||
-              !normalizeMarketSymbol(market.baseAsset, market.symbol) || seen.has(market.symbol)) return false;
-          seen.add(market.symbol);
-          return true;
-        });
-        if (!markets.length) throw createBinanceScanError('Binance returned no active USDT perpetual markets. Retry the scan.');
+        var markets = activeBinanceMarkets(info.symbols);
         if (!cachedUniverse) binanceUniverseCache = { data: info, loadedAt: Date.now() };
         var cutoff = Math.floor(clock.serverTime / BINANCE_CANDLE_MS) * BINANCE_CANDLE_MS;
         binanceScanCandleCache.forEach(function(entry, key) {
@@ -6255,21 +6268,7 @@
           .map(function(row) { return [row.symbol, row]; }));
         var btc = bySymbol.get('BTCUSDT');
         var btcChange = btc ? parseFiniteInRange(btc.priceChangePercent, -100, 1000000) : null;
-        var missing = 0, validTickers = 0;
-        var candidates = markets.filter(function(market) {
-          if (scanFilters.excludeSymbols.includes(market.baseAsset)) return false;
-          if (scanFilters.includeSymbols && !scanFilters.includeSymbols.includes(market.baseAsset)) return false;
-          var ticker = bySymbol.get(market.symbol);
-          if (!ticker || parseFiniteInRange(ticker.lastPrice, Number.MIN_VALUE, Number.MAX_SAFE_INTEGER) === null ||
-              parseFiniteInRange(ticker.quoteVolume, 0, Number.MAX_SAFE_INTEGER) === null ||
-              parseFiniteInRange(ticker.priceChangePercent, -100, 1000000) === null) { missing += 1; return false; }
-          validTickers += 1;
-          var volume = Number(ticker.quoteVolume);
-          var trades = parseFiniteInRange(ticker.count, 0, Number.MAX_SAFE_INTEGER);
-          return volume >= scanFilters.minVolume && (!scanFilters.maxVolume || volume <= scanFilters.maxVolume) &&
-            (trades === null || trades >= scanFilters.minTicks5m);
-        });
-        if (missing && !validTickers) throw createBinanceScanError('Binance returned incomplete market data. Retry the scan.');
+        var { candidates, missing } = filterBinanceScanCandidates(markets, bySymbol, scanFilters);
         if (!summary && !missing) binanceSummaryCache = { daily: daily, clock: clock, loadedAt: Date.now() };
         var candidateCount = candidates.length;
         candidates = selectBinanceScanMarkets(candidates, bySymbol, scanFilters.marketSort);

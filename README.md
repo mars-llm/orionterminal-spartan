@@ -61,16 +61,24 @@ Optional web fonts load without blocking the first visible page. If they are slo
 
 ## Development
 
-This is a single-file-first frontend app centered on `index.html`.
+Edit the HTML shell in `src/template.html`, the styles in `src/styles/`, and
+the application code in `src/scripts/`. Run `npm run build` to regenerate
+`index.html`, including its CSP hashes. GitHub Pages and the standalone
+download use that same file. Do not edit the generated HTML directly.
+
+The build uses Node's standard library. The ordered lists in
+`scripts/build-app.mjs` define the CSS cascade and the initialization order
+of the classic browser script. Add new source files to the appropriate list.
 
 ```bash
-npm install
-npm run sync:build-meta
+npm ci
+npm run build
 npm test
 ```
 
 Useful commands:
 
+- `npm run build:check` checks whether the committed frontend matches the sources without writing files.
 - `npm run test:e2e` runs the local Playwright suite.
 - `npm run test:e2e:live` runs the live GitHub Pages gate.
 - `npm run test:coverage` writes browser coverage summaries to `coverage/`.

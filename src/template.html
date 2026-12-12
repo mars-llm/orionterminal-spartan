@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com @app-script-hashes; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spartan Orion Screener — Free Binance Futures Market Scanner</title>
+  <meta name="description" content="Binance Futures screener for high-activity setups with instant chart previews, auto S/R levels, and relative performance vs BTC. Free, no signup required.">
+  <meta name="keywords" content="binance futures, crypto screener, market scanner, trading tools, cryptocurrency, technical analysis, support resistance, volatility scanner">
+  <meta name="author" content="Spartan Orion Screener">
+  <meta name="robots" content="index, follow">
+  <meta name="application-name" content="Spartan Orion Screener">
+  <meta name="apple-mobile-web-app-title" content="Spartan Orion Screener">
+  <link rel="canonical" href="https://mars-llm.github.io/orionterminal-spartan/">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mars-llm.github.io/orionterminal-spartan/">
+  <meta property="og:site_name" content="Spartan Orion Screener">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Spartan Orion Screener — Free Binance Futures Scanner">
+  <meta property="og:description" content="Scan Binance Futures for high-activity setups with instant previews, auto S/R, and BTC-relative performance. No signup, runs in browser.">
+  <meta property="og:image" content="https://mars-llm.github.io/orionterminal-spartan/social-card.png">
+  <meta property="og:image:alt" content="Spartan Orion Screener dashboard showing market scans and chart previews">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="750">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://mars-llm.github.io/orionterminal-spartan/">
+  <meta name="twitter:title" content="Spartan Orion Screener — Free Binance Futures Scanner">
+  <meta name="twitter:description" content="Scan Binance Futures for high-activity setups with instant previews, auto S/R, and BTC-relative performance. No signup, runs in browser.">
+  <meta name="twitter:image" content="https://mars-llm.github.io/orionterminal-spartan/social-card.png">
+  <meta name="twitter:image:alt" content="Spartan Orion Screener dashboard showing market scans and chart previews">
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Spartan Orion Screener",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web",
+      "url": "https://mars-llm.github.io/orionterminal-spartan/",
+      "description": "Binance Futures screener for high-activity setups with instant chart previews, auto S/R levels, and BTC-relative performance.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "creator": { "@type": "Organization", "name": "Spartan Orion Screener" }
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="stylesheet" id="appFontStylesheet"
+    data-href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap"
+    media="print">
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap">
+  </noscript>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0b101a">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+/* @app-styles */
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="hero-left">
+        <div class="hero-eyebrow">
+          <span class="badge">Direct Binance data</span>
+          <span class="badge badge-outline">Binance Futures</span>
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span class="hero-live">Live market feed</span>
+        </div>
+        <h1>Spartan Orion Screener</h1>
+        <p>Find high-activity trading setups on Binance Futures in seconds with instant chart previews and auto S/R levels.</p>
+      </div>
+      <div class="hero-session" aria-label="Screener status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div class="hero-session-copy">
+          <strong id="heroStatusTitle">Ready to scan</strong>
+          <span id="heroStatusDetail">Live data · local settings</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="controls-group controls-primary">
+        <button class="btn-primary" id="scanBtn" aria-controls="resultsContainer error" aria-busy="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 21h5v-5"/>
+          </svg>
+          <span>Scan Market</span>
+        </button>
+
+        <button class="btn-secondary" id="filtersBtn" aria-expanded="false" aria-controls="filtersPanel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" x2="4" y1="21" y2="14"/>
+            <line x1="4" x2="4" y1="10" y2="3"/>
+            <line x1="12" x2="12" y1="21" y2="12"/>
+            <line x1="12" x2="12" y1="8" y2="3"/>
+            <line x1="20" x2="20" y1="21" y2="16"/>
+            <line x1="20" x2="20" y1="12" y2="3"/>
+            <line x1="2" x2="6" y1="14" y2="14"/>
+            <line x1="10" x2="14" y1="8" y2="8"/>
+            <line x1="18" x2="22" y1="16" y2="16"/>
+          </svg>
+          <span>Filters</span>
+        </button>
+
+        <button class="btn-secondary copy-all-btn" id="copyAllBtn" style="display: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+          </svg>
+          <span>Copy Watchlist</span>
+        </button>
+
+        <button class="btn-secondary copy-all-btn" id="shareSocialCardBtn" style="display: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="14" rx="2"/>
+            <path d="M7 9h10"/>
+            <path d="M7 13h5"/>
+            <path d="M15 16h2"/>
+          </svg>
+          <span>Share Social Card</span>
+        </button>
+        <p class="share-helper" id="shareHelperText">
+          <strong>Share Social Card</strong> creates an engagement-ready snapshot with compact links for X, Facebook, and direct sharing.
+        </p>
+      </div>
+
+      <div class="controls-group controls-secondary">
+        <button class="btn-secondary theme-toggle" id="themeToggleBtn" title="Toggle day/night mode" aria-pressed="false">
+          <svg class="theme-icon theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <line x1="12" y1="2" x2="12" y2="4"/>
+            <line x1="12" y1="20" x2="12" y2="22"/>
+            <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/>
+            <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/>
+            <line x1="2" y1="12" x2="4" y2="12"/>
+            <line x1="20" y1="12" x2="22" y2="12"/>
+            <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/>
+            <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/>
+          </svg>
+          <svg class="theme-icon theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <span class="theme-label theme-label-light">Day Mode</span>
+          <span class="theme-label theme-label-dark">Night Mode</span>
+        </button>
+
+        <button class="btn-secondary" id="aboutBtn" title="About" aria-haspopup="dialog" aria-controls="aboutModal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" x2="12" y1="16" y2="12"/>
+            <line x1="12" x2="12.01" y1="8" y2="8"/>
+          </svg>
+          <span>About</span>
+        </button>
+
+        <button class="btn-secondary" id="settingsBtn" title="Settings" aria-haspopup="dialog" aria-controls="settingsModal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+        <button class="btn-secondary" id="helpBtn" title="Help" aria-haspopup="dialog" aria-expanded="false" aria-controls="helpPanel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.82 1c0 2-3 2-3 4"/>
+            <line x1="12" x2="12.01" y1="17" y2="17"/>
+          </svg>
+          <span>Help</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="filters-panel" id="filtersPanel" style="display: none;">
+      <div class="filters-header">
+        <h3>Screener Filters</h3>
+        <button class="close-btn" id="closeFiltersBtn" aria-label="Close filters">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="profiles" id="profiles"></div>
+
+      <div class="filter-grid">
+        <div class="filter-group">
+          <label for="minVolume">Min Volume (USD)</label>
+          <input type="number" id="minVolume" value="500000" min="0" inputmode="numeric">
+          <div class="hint">Rolling 24h quote volume from Binance (USDT)</div>
+        </div>
+        <div class="filter-group">
+          <label for="maxVolume">Max Volume (USD)</label>
+          <input type="number" id="maxVolume" placeholder="No limit" min="0" inputmode="numeric">
+          <div class="hint">Upper 24h trading-volume bound, not market capitalization</div>
+        </div>
+        <div class="filter-group">
+          <label for="minVolatility">Min Volatility (15m %)</label>
+          <input type="number" id="minVolatility" step="0.01" min="0" max="10000" value="0.1" inputmode="decimal">
+          <div class="hint">High–low range of the last three closed 5m candles, divided by their low. 0.5 = 0.5%</div>
+        </div>
+        <div class="filter-group">
+          <label for="minTicks">Min Ticks (5m)</label>
+          <input type="number" id="minTicks" value="200" min="0" max="1000000000" inputmode="numeric">
+          <div class="hint">Trade count in the latest closed 5m candle</div>
+        </div>
+        <div class="filter-group">
+          <label for="maxResults">Max Results</label>
+          <input type="number" id="maxResults" value="10" min="1" max="100" inputmode="numeric">
+          <div class="hint">Limit displayed picks; at most 20 markets are checked per scan</div>
+        </div>
+        <div class="filter-group">
+          <label for="excludeSymbols">Exclude Symbols</label>
+          <input type="text" id="excludeSymbols" placeholder="BTC, ETH, SOL" value="BTC, ETH, BNB, SOL, XRP, DOGE">
+          <div class="hint">Comma-separated base assets</div>
+        </div>
+        <div class="filter-group filter-group-scope">
+          <label for="marketSort">Market shortlist</label>
+          <select id="marketSort" aria-describedby="marketScopeHint">
+            <option value="mixed">Mixed: volume, trades &amp; moves</option>
+            <option value="volume">Top 20 by 24h volume</option>
+            <option value="activity">Top 20 by 24h trade count</option>
+          </select>
+          <div class="hint" id="marketScopeHint">Mixed combines 24h volume, trade count and current price vs 24h VWAP. Volume and symbol filters apply first; 5m activity and 15m range apply after selection, not to the full market.</div>
+        </div>
+        <div class="filter-group filter-group-scope">
+          <label for="includeSymbols">Only these symbols (optional)</label>
+          <input type="text" id="includeSymbols" placeholder="BTC, ETH, SOL" maxlength="500" aria-describedby="includeSymbolsHint">
+          <div class="hint" id="includeSymbolsHint">Comma-separated base assets, up to 20. Exclusions take priority. Leave blank to use the ranked shortlist.</div>
+        </div>
+      </div>
+
+      <div class="filters-footer">
+        <button class="reset-link" id="resetBtn">Reset to defaults</button>
+        <button class="btn-secondary btn-small" id="savePresetBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>Save Preset</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="help-panel" id="helpPanel" role="dialog" aria-modal="true" aria-labelledby="helpTitle" aria-hidden="true">
+      <div class="help-panel-inner">
+        <div class="help-header">
+          <div>
+            <h3 id="helpTitle">Quick Help</h3>
+            <p>Everything you need to scan faster and read signals at a glance.</p>
+          </div>
+          <button class="btn-secondary btn-small" id="closeHelpBtn">Close</button>
+        </div>
+        <div class="help-intro">
+          <div class="help-summary">
+            <h4>Start in 20 Seconds</h4>
+            <p>Defaults focus on liquid movers: Vol &gt; 500K, 15m volatility &gt; 0.10%, 5m ticks &gt; 200; no max cap, majors excluded.</p>
+            <div class="help-pills">
+              <span class="help-pill">1m preview</span>
+              <span class="help-pill">Expand for full view</span>
+              <span class="help-pill">10 results</span>
+              <span class="help-pill">Local presets</span>
+              <span class="help-pill">PWA ready</span>
+            </div>
+          </div>
+          <div class="help-actions">
+            <button class="btn-secondary btn-small help-action-btn" id="helpActionScan">Scan Market</button>
+            <button class="btn-secondary btn-small help-action-btn" id="helpActionFilters">Open Filters</button>
+            <button class="btn-secondary btn-small help-action-btn" id="helpActionSettings">Open Settings</button>
+          </div>
+        </div>
+        <div class="help-grid">
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M16 12h-4v-4"/>
+                <path d="M12 12l-3 3"/>
+              </svg>
+            </div>
+            <div>
+              <h4>Scan Flow</h4>
+              <p>Hit Scan Market, review the top activity, then hover a row for a 1-minute preview.</p>
+              <ul>
+                <li>Results are sorted by 5m ticks, then volatility.</li>
+                <li>Copy watchlist for TradingView exports.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 3v18h18"/>
+                <path d="M18 9l-5 5-4-4-3 3"/>
+              </svg>
+            </div>
+            <div>
+              <h4>Chart Preview</h4>
+              <p>Hover to open a compact chart. Expand for the full data view (volume + S/R overlays).</p>
+              <ul>
+                <li>Switch timeframe from the header dropdown.</li>
+                <li>Use exchange icons to jump out fast.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                <path d="M3.3 7l8.7 5 8.7-5"/>
+                <path d="M12 22V12"/>
+              </svg>
+            </div>
+            <div>
+              <h4>VolUSD + S/R</h4>
+              <p>Bars show volume in USD. The MA and extreme line highlight spikes.</p>
+              <ul>
+                <li>Toggle 15m/1h/4h/1d levels in Settings.</li>
+                <li>Best with 15m+ context for spikes.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 19h16"/>
+                <path d="M6 17V9"/>
+                <path d="M12 17V5"/>
+                <path d="M18 17v-7"/>
+              </svg>
+            </div>
+            <div>
+              <h4>Signal Legend</h4>
+              <p>Use the metrics to spot fast activity before clicking out.</p>
+              <ul>
+                <li>VolUSD = volume x close; spikes mean flow.</li>
+                <li>15m volatility is % range (0.50 = 0.50%).</li>
+                <li>5m ticks are trade counts for momentum.</li>
+                <li>BTC Δ = asset 24h% minus BTC 24h%.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <path d="M7 7h10v10H7z"/>
+              </svg>
+            </div>
+            <div>
+              <h4>Presets & Themes</h4>
+              <p>Save profiles and tune visuals once. Everything is stored locally.</p>
+              <ul>
+                <li>Use Settings → Style to adjust colors.</li>
+                <li>Toggle Day/Night for readability.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3v18"/>
+                <path d="M5 12h14"/>
+              </svg>
+            </div>
+            <div>
+              <h4>Export & Share</h4>
+              <p>Copy a watchlist or download the HTML for local use.</p>
+              <ul>
+                <li>Copy Watchlist formats for TradingView.</li>
+                <li>Share Social Card creates a visual snapshot with share actions.</li>
+                <li>Download HTML or install the PWA.</li>
+                <li>Live data still needs an internet connection.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="help-card">
+            <div class="help-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.9.4-1.5 1.1-1.5 2.2"/>
+                <line x1="12" x2="12.01" y1="17" y2="17"/>
+              </svg>
+            </div>
+            <div>
+              <h4>Troubleshooting</h4>
+              <p>If data fails to load, wait a moment and retry or open the HTML locally.</p>
+              <ul>
+                <li>No results? Lower min ticks or volatility.</li>
+                <li>Check status lines in the footer.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="error" class="error-box" role="alert" aria-live="assertive" aria-atomic="true" style="display: none;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" x2="12" y1="8" y2="12"/>
+        <line x1="12" x2="12.01" y1="16" y2="16"/>
+      </svg>
+      <span id="errorText"></span>
+      <button class="btn-secondary btn-small error-retry" id="retryScanBtn" type="button">Retry scan</button>
+    </div>
+
+    <button class="btn-secondary btn-small scan-filter-notice" id="rescanFiltersBtn" type="button" style="display: none;" aria-controls="resultsContainer error" aria-busy="false">Filters changed · Rescan</button>
+
+    <div class="coverage-notice" id="coverageNotice" role="status" aria-live="polite" aria-atomic="true" hidden>
+      <strong id="coverageNoticeTitle">Limited market coverage</strong>
+      <p id="coverageNoticeDetail"></p>
+    </div>
+
+    <div id="emptyState" class="empty-state">
+      <!-- Placeholder illustration -->
+      <svg width="120" height="120" viewBox="0 0 120 120" fill="none" style="margin-bottom: 1.5rem; opacity: 0.7;">
+        <rect x="10" y="70" width="12" height="40" rx="2" fill="var(--bg-tertiary)"/>
+        <rect x="30" y="50" width="12" height="60" rx="2" fill="var(--bg-tertiary)"/>
+        <rect x="50" y="30" width="12" height="80" rx="2" fill="var(--accent-2)"/>
+        <rect x="70" y="45" width="12" height="65" rx="2" fill="var(--bg-tertiary)"/>
+        <rect x="90" y="60" width="12" height="50" rx="2" fill="var(--bg-tertiary)"/>
+        <circle cx="56" cy="20" r="8" fill="var(--accent-2)" opacity="0.25"/>
+        <path d="M56 12v16M48 20h16" stroke="var(--accent-2)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M16 65 L36 50 L56 25 L76 40 L96 55" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+      </svg>
+      <p id="emptyMessage">Click "Scan Market" to find active trading setups</p>
+      <p class="hint" id="emptyHint">Vol &gt; 500K, 15m &gt; 0.10%, 5m Ticks &gt; 200</p>
+    </div>
+
+    <div id="resultsContainer" style="display: none;" aria-live="polite" aria-busy="false">
+      <div class="results-header">
+        <span id="resultsCount"></span>
+        <span id="lastUpdated"></span>
+      </div>
+      <div class="results-list" id="resultsList"></div>
+    </div>
+
+    <footer>
+      <p>
+        Data:
+        <a href="https://www.binance.com" target="_blank" rel="noopener">Binance</a> &bull;
+        <a href="https://tradingview.github.io/lightweight-charts/" target="_blank" rel="noopener">Lightweight Charts</a> &bull;
+        <a href="https://github.com/mars-llm/orionterminal-spartan" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p style="margin-top: 0.375rem;">
+        Please use responsibly.
+      </p>
+      <p class="build-meta" id="appBuildMeta" aria-label="Build marker"></p>
+      <div class="footer-actions">
+        <button class="btn-secondary" id="installPwaBtn" style="display: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>Install App</span>
+        </button>
+        <button class="btn-secondary btn-small" id="downloadFooterBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" x2="12" y1="15" y2="3"/>
+          </svg>
+          <span>Download</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Social Card Modal -->
+  <div class="modal-overlay" id="socialCardModal" role="dialog" aria-modal="true" aria-labelledby="socialCardTitle" aria-hidden="true">
+    <div class="modal social-card-modal">
+      <div class="modal-header">
+        <h2 id="socialCardTitle">Social Card</h2>
+        <div class="social-card-modal-actions">
+          <a class="btn-secondary btn-small social-card-share-link" id="socialCardShareXBtn" href="#" target="_blank" rel="noopener noreferrer">Share on X</a>
+          <a class="btn-secondary btn-small social-card-share-link" id="socialCardShareFacebookBtn" href="#" target="_blank" rel="noopener noreferrer">Share on Facebook</a>
+          <button class="btn-secondary btn-small" id="socialCardCopyBtn" type="button">Copy Link</button>
+        </div>
+        <button class="modal-close social-card-dismiss" id="socialCardClose" aria-label="Close social card">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="socialCardRoot" class="social-card-root" data-ready="false" aria-live="polite" aria-label="Shared social card preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div class="modal-overlay" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="aboutTitle">About Spartan Orion Screener</h2>
+        <button class="modal-close" id="aboutModalClose" aria-label="Close about dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">
+          <div class="settings-section-title">How It Works</div>
+          <p style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5;">
+            Spartan Orion Screener is a single-file market scanner for Binance Futures. Click <strong>Scan Market</strong>
+            to scan active USDT perpetual contracts directly from Binance, filter by activity and volatility, and surface the
+            most active setups. Hover a row to open an instant chart preview backed by Binance candles.
+          </p>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">Chart Preview</div>
+          <p style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5;">
+            The preview uses a 1m chart by default and can overlay previous-candle S/R levels from 15m, 1h, 4h, and
+            1d (yesterday's high/low). Maximized view also shows VolUSD (volume x close) with its adaptive MA and
+            extreme line. Toggle or resize the preview in Settings.
+          </p>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">Use Anywhere</div>
+          <p style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5;">
+            This is a standalone HTML tool. Use the <strong>Download HTML</strong> button (or grab it from the repo),
+            then open it in your browser (no installation required). The GitHub Pages deployment is the production
+            demonstration build, and you can install it as a PWA for app-like behavior.
+          </p>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">Credits & Responsible Use</div>
+          <p style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5;">
+            Scan data is provided directly by Binance Futures. Activity and range metrics use closed 5m candles. Please use these
+            sources responsibly, respect rate limits, and follow the providers’ terms of service.
+          </p>
+        </div>
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">
+          Spartan Orion Screener 2026, MIT
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="modal-close" id="settingsModalClose" aria-label="Close settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-tabs" id="settingsTabList" role="tablist" aria-label="Settings sections">
+          <button class="settings-tab active" id="settingsTabChart" data-tab="chart" type="button" role="tab" aria-controls="settingsPanelChart" aria-selected="true" tabindex="0">Chart</button>
+          <button class="settings-tab" id="settingsTabStyle" data-tab="style" type="button" role="tab" aria-controls="settingsPanelStyle" aria-selected="false" tabindex="-1">Style</button>
+          <button class="settings-tab" id="settingsTabDisplay" data-tab="display" type="button" role="tab" aria-controls="settingsPanelDisplay" aria-selected="false" tabindex="-1">Display</button>
+          <button class="settings-tab" id="settingsTabNetwork" data-tab="network" type="button" role="tab" aria-controls="settingsPanelNetwork" aria-selected="false" tabindex="-1">Network</button>
+        </div>
+
+        <div class="settings-panel active" id="settingsPanelChart" data-panel="chart" role="tabpanel" aria-labelledby="settingsTabChart">
+          <div class="settings-section">
+            <div class="settings-section-title">Preview</div>
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Enable Preview</span>
+                <small>Show TradingView chart on hover</small>
+              </div>
+              <div class="setting-control">
+                <label class="toggle">
+                  <input type="checkbox" id="settingChartEnabled" checked aria-label="Enable chart preview">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Timeframe</span>
+                <small>Chart candle interval</small>
+              </div>
+              <div class="setting-control">
+                <select id="settingChartTimeframe" aria-label="Default chart timeframe">
+                  <option value="1m" selected>1 minute</option>
+                  <option value="5m">5 minutes</option>
+                  <option value="15m">15 minutes</option>
+                  <option value="1h">1 hour</option>
+                  <option value="4h">4 hours</option>
+                  <option value="1d">1 day</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Preview Size</span>
+                <small>Popup dimensions</small>
+              </div>
+              <div class="setting-control">
+                <select id="settingChartSize" aria-label="Chart preview size">
+                  <option value="small">Small (280×180)</option>
+                  <option value="medium" selected>Medium (320×220)</option>
+                  <option value="large">Large (400×280)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">Levels</div>
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Show 15m S/R Levels <span class="experimental-badge">Experimental</span></span>
+                <small>Support & resistance zones (orange)</small>
+              </div>
+              <div class="setting-control">
+                <label class="toggle">
+                  <input type="checkbox" id="settingSR15m" aria-label="Show 15 minute support and resistance levels">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Show 1h S/R Levels <span class="experimental-badge">Experimental</span></span>
+                <small>Higher timeframe zones (teal)</small>
+              </div>
+              <div class="setting-control">
+                <label class="toggle">
+                  <input type="checkbox" id="settingSR1h" aria-label="Show 1 hour support and resistance levels">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Show 4h S/R Levels <span class="experimental-badge">Experimental</span></span>
+                <small>Broader zones (blue)</small>
+              </div>
+              <div class="setting-control">
+                <label class="toggle">
+                  <input type="checkbox" id="settingSR4h" aria-label="Show 4 hour support and resistance levels">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Show Previous Day Levels <span class="experimental-badge">Experimental</span></span>
+                <small>Yesterday high/low (rose)</small>
+              </div>
+              <div class="setting-control">
+                <label class="toggle">
+                  <input type="checkbox" id="settingSR1d" aria-label="Show previous day support and resistance levels">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-panel" id="settingsPanelStyle" data-panel="style" role="tabpanel" aria-labelledby="settingsTabStyle" hidden>
+          <div class="settings-section">
+            <div class="settings-subsection">
+              <div class="settings-subsection-title">Candles</div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>Candle Up</span>
+                  <small>Bullish candle color</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingCandleUp" aria-label="Bullish candle color">
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>Candle Down</span>
+                  <small>Bearish candle color</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingCandleDown" aria-label="Bearish candle color">
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-subsection">
+              <div class="settings-subsection-title">VolUSD</div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>VolUSD Bars</span>
+                  <small>Histogram color</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingVolUsdBars" aria-label="Volume bars color">
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>VolUSD MA</span>
+                  <small>Adaptive MA line</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingVolUsdMa" aria-label="Volume moving average color">
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>VolUSD Extreme</span>
+                  <small>Extreme limit line</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingVolUsdExtreme" aria-label="Volume extreme line color">
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-subsection">
+              <div class="settings-subsection-title">S/R Levels</div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>S/R 15m</span>
+                  <small>15m levels</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingSr15mColor" aria-label="15 minute support and resistance color">
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>S/R 1h</span>
+                  <small>1h levels</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingSr1hColor" aria-label="1 hour support and resistance color">
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>S/R 4h</span>
+                  <small>4h levels</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingSr4hColor" aria-label="4 hour support and resistance color">
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>S/R 1d</span>
+                  <small>Previous day levels</small>
+                </div>
+                <div class="setting-control">
+                  <input type="color" id="settingSr1dColor" aria-label="Previous day support and resistance color">
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-subsection">
+              <div class="settings-subsection-title">Reset</div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span>Reset Chart Colors</span>
+                  <small>Back to theme defaults</small>
+                </div>
+                <div class="setting-control">
+                  <button class="btn-secondary btn-small" id="resetChartStyleBtn" type="button">Reset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-panel" id="settingsPanelDisplay" data-panel="display" role="tabpanel" aria-labelledby="settingsTabDisplay" hidden>
+          <div class="settings-section">
+            <div class="settings-section-title">Display</div>
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Hover Delay</span>
+                <small>Time before chart appears</small>
+              </div>
+              <div class="setting-control">
+                <select id="settingHoverDelay" aria-label="Chart hover delay">
+                  <option value="0">Instant</option>
+                  <option value="150">Fast (150ms)</option>
+                  <option value="300" selected>Normal (300ms)</option>
+                  <option value="500">Slow (500ms)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-panel" id="settingsPanelNetwork" data-panel="network" role="tabpanel" aria-labelledby="settingsTabNetwork" hidden>
+          <div class="settings-section">
+            <div class="settings-section-title">Chart Proxies & Legacy Diagnostics</div>
+            <div class="settings-quick-guide">
+              <p class="settings-note">
+                Market scans use Binance directly and do not use these proxies. This list is used by chart fallbacks and legacy Orion diagnostics.
+              </p>
+              <ul class="settings-checklist" aria-label="Proxy setup steps">
+                <li><strong>Step 1:</strong> Add URL</li>
+                <li><strong>Step 2:</strong> Test (or Test All)</li>
+                <li><strong>Step 3:</strong> Save</li>
+              </ul>
+            </div>
+            <details class="settings-disclosure" id="networkAdvancedDetails">
+              <summary>Advanced details and risks</summary>
+              <p>
+                Public proxies may log requested URLs and may be unreliable. Use trusted endpoints, test before saving,
+                and keep a fallback list for outages.
+              </p>
+            </details>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span>Preferred Legacy Proxy</span>
+                <small>Legacy Orion diagnostics only; does not affect Binance scans</small>
+              </div>
+              <div class="setting-control">
+                <select id="settingPreferredProxy" aria-label="Preferred legacy proxy"></select>
+              </div>
+            </div>
+
+            <div class="proxy-list" id="corsProxyList"></div>
+
+            <div class="proxy-actions">
+              <button class="btn-secondary btn-small proxy-action-secondary" id="addCorsProxyBtn" type="button">Add Proxy</button>
+              <button class="btn-secondary btn-small proxy-action-secondary" id="testAllCorsProxyBtn" type="button">Test All</button>
+              <button class="btn-secondary btn-small proxy-action-tertiary" id="resetCorsProxyBtn" type="button">Reset Defaults</button>
+              <button class="btn-primary btn-small proxy-action-primary" id="saveCorsProxyBtn" type="button">Save</button>
+            </div>
+
+            <p class="settings-footnote" id="corsProxyStatus"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart Preview Popup -->
+  <div class="chart-preview" id="chartPreview">
+    <div class="chart-preview-header">
+      <div class="chart-preview-header-row">
+        <div class="chart-preview-title">
+          <span class="chart-preview-symbol" id="chartPreviewSymbol"></span>
+          <span class="chart-preview-badge" id="chartPreviewBadge"></span>
+          <span class="candidate-badge-wrap chart-preview-candidate" id="chartPreviewCandidateWrap">
+            <button type="button" class="candidate-badge" id="chartPreviewCandidateBadge" aria-expanded="false"></button>
+            <div class="candidate-tooltip" id="chartPreviewCandidateTooltip" role="tooltip"></div>
+          </span>
+        </div>
+        <div class="chart-preview-actions">
+          <span class="chart-preview-timeframe" id="chartPreviewTimeframe">1m</span>
+          <select class="chart-preview-timeframe-select" id="chartPreviewTimeframeSelect" aria-label="Chart timeframe">
+            <option value="1m">1m</option>
+            <option value="5m">5m</option>
+            <option value="15m">15m</option>
+            <option value="1h">1h</option>
+            <option value="4h">4h</option>
+            <option value="1d">1d</option>
+          </select>
+          <div class="chart-preview-links" id="chartPreviewLinks">
+          <a class="chart-preview-link" data-brand="tradingview" id="chartPreviewTvLink" href="#" target="_blank" rel="noopener noreferrer" title="Open in TradingView" aria-label="Open in TradingView">
+            <svg class="chart-preview-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="4" fill="currentColor" opacity="0.18" stroke="none"/>
+              <path d="M7.5 9h5.5"/>
+              <path d="M10.25 9v6"/>
+              <path d="M14 9l2.5 6 2.5-6"/>
+            </svg>
+          </a>
+          <a class="chart-preview-link" data-brand="binance" id="chartPreviewBinanceLink" href="#" target="_blank" rel="noopener noreferrer" title="Open in Binance Futures" aria-label="Open in Binance Futures">
+            <span class="chart-preview-link-icon chart-preview-link-glyph" aria-hidden="true">BN</span>
+          </a>
+          <a class="chart-preview-link" data-brand="bitunix" id="chartPreviewBitunixLink" href="#" target="_blank" rel="noopener noreferrer" title="Open in Bitunix Futures" aria-label="Open in Bitunix Futures">
+            <span class="chart-preview-link-icon chart-preview-link-glyph" aria-hidden="true">BU</span>
+          </a>
+        </div>
+          <button class="chart-preview-maximize" id="chartPreviewMaximize" title="Expand for full data view" aria-label="Expand for full data view" aria-expanded="false" aria-controls="chartPreviewBody">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 3 21 3 21 9"/>
+            <polyline points="9 21 3 21 3 15"/>
+            <line x1="21" x2="14" y1="3" y2="10"/>
+            <line x1="3" x2="10" y1="21" y2="14"/>
+          </svg>
+          <span class="chart-preview-maximize-label long">Expand for details</span>
+          <span class="chart-preview-maximize-label short">Expand</span>
+          </button>
+          <button class="chart-preview-close" id="chartPreviewClose" title="Close chart" aria-label="Close chart preview">Close</button>
+        </div>
+      </div>
+      <div class="chart-preview-stats" id="chartPreviewStats"></div>
+    </div>
+    <div class="chart-preview-body" id="chartPreviewBody">
+      <div class="chart-preview-loading" id="chartPreviewLoading">Loading chart...</div>
+      <div id="chartContainer"></div>
+      <div class="chart-preview-legend" id="chartPreviewLegend" style="display: none;">
+        <div class="legend-item" id="legend15m">
+          <span class="legend-dot sr-15m"></span>
+          <span>15m S/R</span>
+        </div>
+        <div class="legend-item" id="legend1h">
+          <span class="legend-dot sr-1h"></span>
+          <span>1h S/R</span>
+        </div>
+        <div class="legend-item" id="legend4h">
+          <span class="legend-dot sr-4h"></span>
+          <span>4h S/R</span>
+        </div>
+        <div class="legend-item" id="legend1d">
+          <span class="legend-dot sr-1d"></span>
+          <span>1d S/R</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+/* @app-scripts */
+  </script>
+</body>
+</html>
