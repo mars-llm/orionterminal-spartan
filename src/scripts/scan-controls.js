@@ -70,16 +70,16 @@
         // Funding/open-interest extras are loaded on chart interaction, not after each scan.
         var limited = !!(coverage && coverage.limited);
         var scopeSuffix = limited ? (coverage.preview ? ' in preview' : ' in partial data') : '';
+        const isBinance = coverage && coverage.source === 'binance';
+        const noun = isBinance ? 'market' : 'setup';
+        const countLabel = picks.length + ' ' + noun + (picks.length === 1 ? '' : 's');
         updateScreenerStatus(
-          (picks.length ? picks.length + (picks.length === 1 ? ' setup found' : ' setups found') : 'No setups found') +
-            scopeSuffix,
-          limited ? 'Limited source coverage · see notice below' : (coverage && coverage.source === 'binance'
+          (picks.length ? countLabel : 'No ' + noun + 's') + ' found' + scopeSuffix,
+          limited ? 'Limited source coverage · see notice below' : (isBinance
             ? 'Binance · ' + coverage.availableCount + ' checked · shortlist: ' + coverage.selection
             : 'Scan complete · adjust filters to refine')
         );
-        showToast(limited
-          ? picks.length + (picks.length === 1 ? ' setup' : ' setups') + scopeSuffix
-          : 'Found ' + picks.length + ' picks');
+        showToast(limited ? countLabel + scopeSuffix : 'Found ' + countLabel);
       } catch (err) {
         console.error('Scan failed:', err);
         var userMessage = showScanError(err);

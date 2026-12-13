@@ -9,6 +9,7 @@ Single-file market scanner for Binance USDT-M perpetual futures. It scans Binanc
 ## What You Get
 
 - One-click scans with ranked `Top 1-3` candidates and metric tooltips
+- Market activity and breakout triggers appear separately. A high rank does not mean a trigger fired.
 - `New` badges compare complete scans with the same filters. Partial results stay visible but do not reset the comparison or show badges. Reloading clears the comparison.
 - Instant chart previews plus a larger modal with S/R overlays, MA, volume, funding, and open interest
 - Built-in presets for high-volume markets, lower-volume markets, scalping activity, and the default flow
@@ -49,6 +50,7 @@ Optional web fonts load without blocking the first visible page. If they are slo
 
 - Scans use Binance's active, USDT-quoted and USDT-margined perpetual contracts directly. They do not depend on Orion's preview, sign-in, or a CORS proxy.
 - Rolling 24h volume is Binance quote volume in USDT. The 5m activity filter uses the number of trades in the latest closed 5m candle. The 15m range is `(highest high / lowest low - 1) * 100` across the latest three closed 5m candles. These are explicit candle-based metrics, not replicas of Orion's calculations.
+- A breakout triggers when the latest closed 5m candle closes strictly above the highest high or below the lowest low of the preceding 20 candles, with at least 1.5× their median USDT volume. The app uses the candles already loaded for the scan. Gaps, missing volumes, or a zero median make the trigger unavailable. Triggers do not change the market ranking.
 - Volume bounds, symbol inclusion/exclusion, and the available 24h trade count narrow the market list before candle requests. Binance's bulk ticker endpoint does not support a server-side volume predicate: the app fetches it once and filters locally. A 24h trade count below the requested 5m minimum rules a market out; the app never treats an average 24h rate as current 5m activity.
 - Each scan checks at most 20 markets. The default Mixed shortlist takes up to eight markets by 24h quote volume, six additional markets by 24h trade count, then six additional markets by the absolute percentage distance of last price from 24h VWAP. Symbols are deduplicated; missing or invalid activity/VWAP data does not qualify for its lane, and remaining slots fill by volume. Gains and declines both qualify. All selection signals come from the existing bulk ticker response, with no additional Binance requests. The movement signal is a current price displacement against a 24h reference, not a measured 5m trend or an acceleration signal.
 - Volume-only and activity-only shortlists remain available. The optional symbol list accepts up to 20 base assets or USDT pairs; exclusions take priority. The scanner applies the 5m activity and 15m range thresholds after selection, then fills the result limit by 5m trades, 15m range, and 24h volume, in that order. Exact ties use the symbol. The Top badges rank only the results shown.

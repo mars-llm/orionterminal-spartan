@@ -251,6 +251,26 @@
       return result.data;
     }
 
+    const BREAKOUT_LOOKBACK = 20;
+    const BREAKOUT_VOLUME_MULTIPLE = 1.5;
+
+    function evaluateCloseBreakout(candles) {
+      if (!candles || candles.some(candle => candle.quoteVolume === null)) return { status: 'unavailable' };
+      const latest = candles.at(-1);
+      const prior = candles.slice(0, -1);
+      const volumes = prior.map(candle => candle.quoteVolume).sort((a, b) => a - b);
+      const mid = Math.floor(volumes.length / 2);
+      const median = (volumes[mid - 1] + volumes[mid]) / 2;
+      const volumeMultiple = latest.quoteVolume / median;
+      if (median <= 0 || !Number.isFinite(volumeMultiple)) return { status: 'unavailable' };
+      const high = Math.max(...prior.map(candle => candle.high));
+      const low = Math.min(...prior.map(candle => candle.low));
+      const direction = latest.close > high ? 'up' : latest.close < low ? 'down' : null;
+      return direction && volumeMultiple >= BREAKOUT_VOLUME_MULTIPLE
+        ? { status: 'detected', direction, volumeMultiple }
+        : { status: 'none' };
+    }
+
     function parseBinanceScanPick(market, ticker, rows, cutoff) {
       if (!Array.isArray(rows)) throw new Error('Invalid Binance candles');
       var byTime = new Map();
@@ -266,7 +286,11 @@
         if ([time, open, high, low, close, closeTime, trades].some(function(value) { return value === null; })) return;
         if (time % BINANCE_CANDLE_MS || closeTime !== time + BINANCE_CANDLE_MS - 1 || closeTime >= cutoff ||
             high < Math.max(open, close) || low > Math.min(open, close) || high < low || !Number.isInteger(trades)) return;
-        byTime.set(time, { open: open, high: high, low: low, close: close, trades: trades });
+        const quoteVolume = typeof row[7] === 'number' || (typeof row[7] === 'string' && row[7].trim())
+          ? parseFiniteInRange(row[7], 0, Number.MAX_SAFE_INTEGER)
+          : null;
+        // Missing quote volume only affects the trigger, not the market ranking.
+        byTime.set(time, { open, high, low, close, trades, quoteVolume });
       });
       function windowRows(count) {
         var result = [];
@@ -293,6 +317,7 @@
         volatility15m: (high / low - 1) * 100,
         ticks5m: recent[2].trades,
         ticks15m: recent.reduce(function(sum, candle) { return sum + candle.trades; }, 0),
+        breakout: evaluateCloseBreakout(windowRows(BREAKOUT_LOOKBACK + 1)),
       };
     }
 

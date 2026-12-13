@@ -109,6 +109,25 @@
         'Changing filters cannot recover records the source did not provide.';
     }
 
+    function renderMarketSignal(breakout) {
+      const row = document.createElement('div');
+      row.className = 'metrics market-signal';
+      const labels = document.createElement('span');
+      labels.append('Active market · ');
+      const signal = document.createElement(breakout.status === 'detected' ? 'strong' : 'span');
+      signal.className = 'trigger-state';
+      if (breakout.status === 'detected') {
+        signal.textContent = 'Trigger detected: 5m breakout ' + breakout.direction + ' · ' +
+          breakout.volumeMultiple.toFixed(2) + '× volume';
+        signal.title = 'Closed outside the previous 20 candles with at least 1.5× their median USDT volume';
+      } else {
+        signal.textContent = breakout.status === 'unavailable' ? 'Trigger unavailable' : 'No trigger detected';
+      }
+      labels.appendChild(signal);
+      row.appendChild(labels);
+      return row;
+    }
+
     function renderPicks() {
       const resultsContainer = document.getElementById('resultsContainer');
       const emptyState = document.getElementById('emptyState');
@@ -120,6 +139,7 @@
       updateScanCoverageNotice();
       var coverage = lastSuccessfulScanSnapshot && lastSuccessfulScanSnapshot.coverage;
       var limited = !!(coverage && coverage.limited);
+      var isBinance = coverage && coverage.source === 'binance';
       cancelPendingChartHover();
       resultsList.textContent = '';
 
@@ -131,9 +151,8 @@
         updateChartPreviewCandidateBadge('');
         resultsContainer.style.display = 'none';
         emptyState.style.display = 'block';
-        document.getElementById('emptyMessage').textContent = limited
-          ? 'No setups match within the available source data'
-          : 'No setups match these filters';
+        document.getElementById('emptyMessage').textContent = 'No ' + (isBinance ? 'markets' : 'setups') +
+          (limited ? ' match within the available source data' : ' match these filters');
         copyAllBtn.style.display = 'none';
         updateShareActionButtons();
         return;
@@ -144,9 +163,15 @@
       copyAllBtn.style.display = 'inline-flex';
       updateShareActionButtons();
 
-      resultsCount.textContent = limited
-        ? picks.length + (picks.length === 1 ? ' setup' : ' setups') + (coverage.preview ? ' · preview' : ' · partial data')
-        : picks.length + ' active setups';
+      if (isBinance) {
+        const triggers = picks.filter(pick => pick.breakout?.status === 'detected').length;
+        resultsCount.textContent = picks.length + (picks.length === 1 ? ' active market' : ' active markets') +
+          ' · ' + triggers + (triggers === 1 ? ' trigger' : ' triggers') + (limited ? ' · partial data' : '');
+      } else {
+        resultsCount.textContent = limited
+          ? picks.length + (picks.length === 1 ? ' setup' : ' setups') + (coverage.preview ? ' · preview' : ' · partial data')
+          : picks.length + ' active setups';
+      }
       lastUpdated.textContent = new Date(
         lastSuccessfulScanSnapshot ? lastSuccessfulScanSnapshot.createdAt : Date.now()
       ).toLocaleTimeString();
@@ -254,6 +279,7 @@
 
         symbolInfo.appendChild(symbolRow);
         symbolInfo.appendChild(metricsDiv);
+        if (pick.breakout) symbolInfo.appendChild(renderMarketSignal(pick.breakout));
 
         leftDiv.appendChild(rankSpan);
         leftDiv.appendChild(symbolInfo);

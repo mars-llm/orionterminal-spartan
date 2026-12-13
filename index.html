@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com 'sha256-mtl5PZLusuX6rDtK2Dxt7O317F9f6vh7wj3iM8CL2YA=' 'sha256-W3Y0xepxs4wBYspQn1bJ5YuH057ccN92eKLt7JG+IHk='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com 'sha256-mtl5PZLusuX6rDtK2Dxt7O317F9f6vh7wj3iM8CL2YA=' 'sha256-xvIo6UZPJXvQIaxh8R4PudI84x1RhsSOt7v+CVvPFFM='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self';">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Spartan Orion Screener — Free Binance Futures Market Scanner</title>
@@ -6113,6 +6113,26 @@
       return result.data;
     }
 
+    const BREAKOUT_LOOKBACK = 20;
+    const BREAKOUT_VOLUME_MULTIPLE = 1.5;
+
+    function evaluateCloseBreakout(candles) {
+      if (!candles || candles.some(candle => candle.quoteVolume === null)) return { status: 'unavailable' };
+      const latest = candles.at(-1);
+      const prior = candles.slice(0, -1);
+      const volumes = prior.map(candle => candle.quoteVolume).sort((a, b) => a - b);
+      const mid = Math.floor(volumes.length / 2);
+      const median = (volumes[mid - 1] + volumes[mid]) / 2;
+      const volumeMultiple = latest.quoteVolume / median;
+      if (median <= 0 || !Number.isFinite(volumeMultiple)) return { status: 'unavailable' };
+      const high = Math.max(...prior.map(candle => candle.high));
+      const low = Math.min(...prior.map(candle => candle.low));
+      const direction = latest.close > high ? 'up' : latest.close < low ? 'down' : null;
+      return direction && volumeMultiple >= BREAKOUT_VOLUME_MULTIPLE
+        ? { status: 'detected', direction, volumeMultiple }
+        : { status: 'none' };
+    }
+
     function parseBinanceScanPick(market, ticker, rows, cutoff) {
       if (!Array.isArray(rows)) throw new Error('Invalid Binance candles');
       var byTime = new Map();
@@ -6128,7 +6148,11 @@
         if ([time, open, high, low, close, closeTime, trades].some(function(value) { return value === null; })) return;
         if (time % BINANCE_CANDLE_MS || closeTime !== time + BINANCE_CANDLE_MS - 1 || closeTime >= cutoff ||
             high < Math.max(open, close) || low > Math.min(open, close) || high < low || !Number.isInteger(trades)) return;
-        byTime.set(time, { open: open, high: high, low: low, close: close, trades: trades });
+        const quoteVolume = typeof row[7] === 'number' || (typeof row[7] === 'string' && row[7].trim())
+          ? parseFiniteInRange(row[7], 0, Number.MAX_SAFE_INTEGER)
+          : null;
+        // Missing quote volume only affects the trigger, not the market ranking.
+        byTime.set(time, { open, high, low, close, trades, quoteVolume });
       });
       function windowRows(count) {
         var result = [];
@@ -6155,6 +6179,7 @@
         volatility15m: (high / low - 1) * 100,
         ticks5m: recent[2].trades,
         ticks15m: recent.reduce(function(sum, candle) { return sum + candle.trades; }, 0),
+        breakout: evaluateCloseBreakout(windowRows(BREAKOUT_LOOKBACK + 1)),
       };
     }
 
@@ -6991,6 +7016,25 @@
         'Changing filters cannot recover records the source did not provide.';
     }
 
+    function renderMarketSignal(breakout) {
+      const row = document.createElement('div');
+      row.className = 'metrics market-signal';
+      const labels = document.createElement('span');
+      labels.append('Active market · ');
+      const signal = document.createElement(breakout.status === 'detected' ? 'strong' : 'span');
+      signal.className = 'trigger-state';
+      if (breakout.status === 'detected') {
+        signal.textContent = 'Trigger detected: 5m breakout ' + breakout.direction + ' · ' +
+          breakout.volumeMultiple.toFixed(2) + '× volume';
+        signal.title = 'Closed outside the previous 20 candles with at least 1.5× their median USDT volume';
+      } else {
+        signal.textContent = breakout.status === 'unavailable' ? 'Trigger unavailable' : 'No trigger detected';
+      }
+      labels.appendChild(signal);
+      row.appendChild(labels);
+      return row;
+    }
+
     function renderPicks() {
       const resultsContainer = document.getElementById('resultsContainer');
       const emptyState = document.getElementById('emptyState');
@@ -7002,6 +7046,7 @@
       updateScanCoverageNotice();
       var coverage = lastSuccessfulScanSnapshot && lastSuccessfulScanSnapshot.coverage;
       var limited = !!(coverage && coverage.limited);
+      var isBinance = coverage && coverage.source === 'binance';
       cancelPendingChartHover();
       resultsList.textContent = '';
 
@@ -7013,9 +7058,8 @@
         updateChartPreviewCandidateBadge('');
         resultsContainer.style.display = 'none';
         emptyState.style.display = 'block';
-        document.getElementById('emptyMessage').textContent = limited
-          ? 'No setups match within the available source data'
-          : 'No setups match these filters';
+        document.getElementById('emptyMessage').textContent = 'No ' + (isBinance ? 'markets' : 'setups') +
+          (limited ? ' match within the available source data' : ' match these filters');
         copyAllBtn.style.display = 'none';
         updateShareActionButtons();
         return;
@@ -7026,9 +7070,15 @@
       copyAllBtn.style.display = 'inline-flex';
       updateShareActionButtons();
 
-      resultsCount.textContent = limited
-        ? picks.length + (picks.length === 1 ? ' setup' : ' setups') + (coverage.preview ? ' · preview' : ' · partial data')
-        : picks.length + ' active setups';
+      if (isBinance) {
+        const triggers = picks.filter(pick => pick.breakout?.status === 'detected').length;
+        resultsCount.textContent = picks.length + (picks.length === 1 ? ' active market' : ' active markets') +
+          ' · ' + triggers + (triggers === 1 ? ' trigger' : ' triggers') + (limited ? ' · partial data' : '');
+      } else {
+        resultsCount.textContent = limited
+          ? picks.length + (picks.length === 1 ? ' setup' : ' setups') + (coverage.preview ? ' · preview' : ' · partial data')
+          : picks.length + ' active setups';
+      }
       lastUpdated.textContent = new Date(
         lastSuccessfulScanSnapshot ? lastSuccessfulScanSnapshot.createdAt : Date.now()
       ).toLocaleTimeString();
@@ -7136,6 +7186,7 @@
 
         symbolInfo.appendChild(symbolRow);
         symbolInfo.appendChild(metricsDiv);
+        if (pick.breakout) symbolInfo.appendChild(renderMarketSignal(pick.breakout));
 
         leftDiv.appendChild(rankSpan);
         leftDiv.appendChild(symbolInfo);
@@ -7401,16 +7452,16 @@
         // Funding/open-interest extras are loaded on chart interaction, not after each scan.
         var limited = !!(coverage && coverage.limited);
         var scopeSuffix = limited ? (coverage.preview ? ' in preview' : ' in partial data') : '';
+        const isBinance = coverage && coverage.source === 'binance';
+        const noun = isBinance ? 'market' : 'setup';
+        const countLabel = picks.length + ' ' + noun + (picks.length === 1 ? '' : 's');
         updateScreenerStatus(
-          (picks.length ? picks.length + (picks.length === 1 ? ' setup found' : ' setups found') : 'No setups found') +
-            scopeSuffix,
-          limited ? 'Limited source coverage · see notice below' : (coverage && coverage.source === 'binance'
+          (picks.length ? countLabel : 'No ' + noun + 's') + ' found' + scopeSuffix,
+          limited ? 'Limited source coverage · see notice below' : (isBinance
             ? 'Binance · ' + coverage.availableCount + ' checked · shortlist: ' + coverage.selection
             : 'Scan complete · adjust filters to refine')
         );
-        showToast(limited
-          ? picks.length + (picks.length === 1 ? ' setup' : ' setups') + scopeSuffix
-          : 'Found ' + picks.length + ' picks');
+        showToast(limited ? countLabel + scopeSuffix : 'Found ' + countLabel);
       } catch (err) {
         console.error('Scan failed:', err);
         var userMessage = showScanError(err);
